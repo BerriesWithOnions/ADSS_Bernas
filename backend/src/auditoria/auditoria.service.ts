@@ -1,21 +1,32 @@
-import {
-  Injectable,
-  InternalServerErrorException,
-  Logger,
-} from '@nestjs/common';
-
+import { Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service';
-import {
-  EventoAuditoria,
-  RegistrarEventoInput,
-} from './auditoria.types';
+
+export type AcaoAuditoria = 'REGISTRAR' | 'EDITAR' | 'EXCLUIR';
+export type StatusEvento = 'PENDENTE' | 'CONFIRMADO';
+
+export interface NovoEvento {
+  obraId: string;
+  usuarioId: string;
+  acao: AcaoAuditoria;
+  detalhes?: Record<string, unknown>;
+  hashReferencia?: string | null;
+}
+
+export interface EventoAuditoria {
+  id: string;
+  obra_id: string;
+  usuario_id: string;
+  acao: AcaoAuditoria;
+  status: StatusEvento;
+  hash_referencia: string | null;
+  detalhes: Record<string, unknown>;
+  criado_em: string;
+}
 
 /**
- * AT-62 / RN-008 / RNF-002: trilha de auditoria SOMENTE INSERT.
- *
- * De proposito, esta classe tem um unico metodo de escrita. Nao existe
- * atualizar(), excluir() nem rota HTTP para eventos. O banco reforca isso
- * com triggers (database/migrations/20261123_at62_auditoria_imutavel.sql).
+ * RN-008 / RNF-002: a trilha é somente de inserção.
+ * Este serviço NÃO expõe update nem delete de propósito.
+ * AT-63: como a blockchain é simulada, todo evento é gravado como PENDENTE.
  */
 @Injectable()
 export class AuditoriaService {
@@ -23,27 +34,57 @@ export class AuditoriaService {
 
   constructor(private readonly supabase: SupabaseService) {}
 
-  async registrar(entrada: RegistrarEventoInput): Promise<EventoAuditoria> {
+  async registrar(evento: NovoEvento): Promise<EventoAuditoria> {
     const { data, error } = await this.supabase.client
       .from('evento_auditoria')
       .insert({
-        obra_id: entrada.obraId,
-        usuario_id: entrada.usuarioId,
-        acao: entrada.acao,
-        detalhes: entrada.detalhes ?? {},
+        obra_id: evento.obraId,
+        usuario_id: evento.usuarioId,
+        acao: evento.acao,
+        status: 'PENDENTE',
+        hash_referencia: evento.hashReferencia ?? null,
+        detalhes: evento.detalhes ?? {},
       })
-      .select()
+      .select('*')
       .single();
 
     if (error || !data) {
       this.logger.error(
-        `Falha ao registrar auditoria (${entrada.acao} / obra ${entrada.obraId}): ${error?.message}`,
+        `Falha ao gravar evento ${evento.acao} da obra ${evento.obraId}: ${error?.message}`,
       );
       throw new InternalServerErrorException(
-        'Nao foi possivel registrar o evento de auditoria.',
+        'Não foi possível registrar o evento de auditoria.',
       );
     }
 
     return data as EventoAuditoria;
+  }
+
+  // Atalhos para os três pontos de chamada do UC-03 (registrar, editar, excluir).
+  registrarRegistro(
+    obraId: string,
+    usuarioId: string,
+    hashReferencia: string,
+    detalhes: Record<string, unknown> = {},
+  ) {
+    return this.registrar({ obraId, usuarioId, acao: 'REGISTRAR', hashReferencia, detalhes });
+  }
+
+  registrarEdicao(
+    obraId: string,
+    usuarioId: string,
+    hashReferencia: string,
+    detalhes: Record<string, unknown> = {},
+  ) {
+    return this.registrar({ obraId, usuarioId, acao: 'EDITAR', hashReferencia, detalhes });
+  }
+
+  registrarExclusao(
+    obraId: string,
+    usuarioId: string,
+    hashReferencia?: string | null,
+    detalhes: Record<string, unknown> = {},
+  ) {
+    return this.registrar({ obraId, usuarioId, acao: 'EXCLUIR', hashReferencia, detalhes });
   }
 }

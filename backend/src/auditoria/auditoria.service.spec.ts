@@ -1,60 +1,85 @@
 import { InternalServerErrorException } from '@nestjs/common';
+import { criarFakeSupabase } from '../test-utils/fake-supabase';
 import { AuditoriaService } from './auditoria.service';
 
-const OBRA = '11111111-1111-4111-8111-111111111111';
-const USER = '00000000-0000-4000-8000-000000000001';
+const HASH = 'a'.repeat(64);
 
-function criar(resposta: { data: unknown; error: unknown }) {
-  const single = jest.fn().mockResolvedValue(resposta);
-  const select = jest.fn().mockReturnValue({ single });
-  const insert = jest.fn().mockReturnValue({ select });
-  const from = jest.fn().mockReturnValue({ insert });
-
-  const servico = new AuditoriaService({ client: { from } } as any);
-  return { servico, from, insert };
-}
-
-describe('AuditoriaService', () => {
-  it('insere o evento em evento_auditoria e devolve a linha criada', async () => {
-    const linha = { id: 'e1', obra_id: OBRA, acao: 'REGISTRAR' };
-    const { servico, from, insert } = criar({ data: linha, error: null });
-
-    const evento = await servico.registrar({
-      obraId: OBRA,
-      usuarioId: USER,
-      acao: 'REGISTRAR',
-      detalhes: { protocolo: 'REG-2026-000001' },
+describe('AuditoriaService (AT-63)', () => {
+  it.each([
+    ['registrarRegistro', 'REGISTRAR'],
+    ['registrarEdicao', 'EDITAR'],
+    ['registrarExclusao', 'EXCLUIR'],
+  ] as const)('%s grava %s com status PENDENTE', async (metodo, acao) => {
+    const { service, chamadas } = criarFakeSupabase({
+      evento_auditoria: [{ data: { id: 'ev-1', acao, status: 'PENDENTE' } }],
     });
+    const auditoria = new AuditoriaService(service);
 
-    expect(from).toHaveBeenCalledWith('evento_auditoria');
-    expect(insert).toHaveBeenCalledWith({
-      obra_id: OBRA,
-      usuario_id: USER,
-      acao: 'REGISTRAR',
-      detalhes: { protocolo: 'REG-2026-000001' },
+    const evento = await auditoria[metodo]('obra-1', 'user-1', HASH, { x: 1 });
+
+    expect(evento.status).toBe('PENDENTE');
+    expect(chamadas).toHaveLength(1);
+    expect(chamadas[0]).toMatchObject({
+      tabela: 'evento_auditoria',
+      op: 'insert',
+      payload: {
+        obra_id: 'obra-1',
+        usuario_id: 'user-1',
+        acao,
+        status: 'PENDENTE',
+        hash_referencia: HASH,
+        detalhes: { x: 1 },
+      },
     });
-    expect(evento).toBe(linha);
   });
 
-  it('usa {} quando nao ha detalhes', async () => {
-    const { servico, insert } = criar({ data: { id: 'e' }, error: null });
-    await servico.registrar({ obraId: OBRA, usuarioId: USER, acao: 'EXCLUIR' });
-    expect(insert.mock.calls[0][0].detalhes).toEqual({});
+  it('força PENDENTE mesmo se o chamador tentar outro status', async () => {
+    const { service, chamadas } = criarFakeSupabase({
+      evento_auditoria: [{ data: { id: 'ev-1' } }],
+    });
+
+    await new AuditoriaService(service).registrar({
+      obraId: 'o',
+      usuarioId: 'u',
+      acao: 'EDITAR',
+      status: 'CONFIRMADO',
+    } as any);
+
+    expect((chamadas[0].payload as any).status).toBe('PENDENTE');
   });
 
-  it('500 quando o banco falha', async () => {
-    const { servico } = criar({ data: null, error: { message: 'x' } });
+  it('500 quando o banco recusa o insert', async () => {
+    const { service } = criarFakeSupabase({
+      evento_auditoria: [{ data: null, error: { message: 'boom' } }],
+    });
+
     await expect(
-      servico.registrar({ obraId: OBRA, usuarioId: USER, acao: 'EDITAR' }),
+      new AuditoriaService(service).registrarExclusao('o', 'u'),
     ).rejects.toThrow(InternalServerErrorException);
   });
 
-  it('e somente INSERT: nao expoe metodos de alteracao ou exclusao', () => {
-    const { servico } = criar({ data: null, error: null });
-    const metodos = Object.getOwnPropertyNames(
-      Object.getPrototypeOf(servico),
-    ).filter((m) => m !== 'constructor');
+  it('é somente de inserção: não expõe update nem delete', () => {
+    const proto = Object.getOwnPropertyNames(AuditoriaService.prototype);
+    expect(proto.filter((m) => /update|delete|remover|editar$|excluir$/i.test(m))).toEqual([]);
+  });
+});
 
-    expect(metodos).toEqual(['registrar']);
+it('devolve a linha criada e usa os valores padrão quando faltam detalhes e hash', async () => {
+  const linha = { id: 'ev-1', obra_id: 'obra-1', acao: 'REGISTRAR' };
+  const { service, chamadas } = criarFakeSupabase({
+    evento_auditoria: [{ data: linha }],
+  });
+
+  const resultado = await new AuditoriaService(service).registrar({
+    obraId: 'obra-1',
+    usuarioId: 'user-1',
+    acao: 'REGISTRAR',
+  });
+
+  expect(resultado).toBe(linha);
+  expect(chamadas[0]).toMatchObject({
+    tabela: 'evento_auditoria',
+    op: 'insert',
+    payload: { detalhes: {}, hash_referencia: null, status: 'PENDENTE' },
   });
 });
