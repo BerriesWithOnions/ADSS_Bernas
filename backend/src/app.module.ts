@@ -11,6 +11,10 @@ import { HashModule } from './hash/hash.module';
 import { AuditoriaModule } from './auditoria/auditoria.module';
 import { ObrasModule } from './obras/obras.module';
 
+import { AuditoriaModule } from './auditoria/auditoria.module';
+
+import { ArquivosModule } from './arquivos/arquivos.module';
+
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -19,6 +23,8 @@ import { ObrasModule } from './obras/obras.module';
     SupabaseModule,
     HashModule,
     ObrasModule,
+    AuditoriaModule,
+    ArquivosModule,
   ],
 
   controllers: [
