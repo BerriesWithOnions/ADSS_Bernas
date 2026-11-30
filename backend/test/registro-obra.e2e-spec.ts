@@ -1,7 +1,7 @@
+import { jest } from '@jest/globals';
 import request from 'supertest';
 import { criarApp } from './helpers/criar-app';
 import { USUARIOS, usuariosSeed } from './dados';
-
 describe('POST /obras multipart', () => {
   let contexto: Awaited<ReturnType<typeof criarApp>>;
 
