@@ -24,7 +24,9 @@ function usuarioCom(perfil: string): UsuarioAutenticado {
 
 function guardCom(usuario: UsuarioAutenticado | null) {
   const lookup: UsuariosLookup = {
-    buscarPorId: jest.fn().mockResolvedValue(usuario),
+    buscarPorId: jest
+  .fn<(id: string) => Promise<UsuarioAutenticado | null>>()
+  .mockResolvedValue(usuario),
   };
   return new PermissaoGuard(lookup);
 }
