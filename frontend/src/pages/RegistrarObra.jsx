@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../services/api.js';
+import MensagemErro from '../components/MensagemErro.jsx';
 
 const CAMPOS_INICIAIS = {
   titulo: '',
@@ -19,6 +20,7 @@ export default function RegistrarObra() {
   const [provaTitularidade, setProvaTitularidade] = useState(null);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState(null);
+  const [alertas, setAlertas] = useState([]);
   const navegar = useNavigate();
 
   function atualizar(evento) {
@@ -29,13 +31,14 @@ export default function RegistrarObra() {
     async function enviar(evento) {
     evento.preventDefault();
     setErro(null);
+    setAlertas([]);
 
     if (imagens.length === 0) {
-      setErro('Envie pelo menos uma imagem da obra.');
+      setErro({ status: 400, message: 'Envie pelo menos uma imagem da obra.' });
       return;
     }
     if (!provaTitularidade) {
-      setErro('Envie a prova de titularidade.');
+      setErro({ status: 400, message: 'Envie a prova de titularidade.' });
       return;
     }
 
@@ -48,10 +51,14 @@ export default function RegistrarObra() {
 
     setEnviando(true);
     try {
-      await api.registrarObra(formData);
+      const resposta = await api.registrarObra(formData);
+      if (resposta?.alertas?.length > 0) {
+        setAlertas(resposta.alertas);
+        return;
+      }
       navegar('/obras');
     } catch (e) {
-      setErro(e.message);
+      setErro(e);
     } finally {
       setEnviando(false);
     }
@@ -60,7 +67,7 @@ export default function RegistrarObra() {
   return (
     <main style={{ padding: '1rem', maxWidth: '32rem' }}>
       <h1>Registrar obra</h1>
-      {erro && <p role="alert">Erro: {erro}</p>}
+      <MensagemErro erro={erro} alertas={alertas} />
 
       <form
         onSubmit={enviar}
