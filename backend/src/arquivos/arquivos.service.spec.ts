@@ -41,13 +41,21 @@ function criarServico(opcoes: {
       opcoes.uploadErro || opcoes.uploadFalhaNaVez === chamadasUpload;
     return { error: falha ? { message: 'boom' } : null };
   });
-  const remove = jest.fn().mockResolvedValue({ error: null });
+  const remove = jest
+    .fn<(caminhos: string[]) => Promise<{
+      error: { message: string; code?: string } | null;
+    }>>()
+    .mockResolvedValue({ error: null });
   const select = jest.fn().mockImplementation(async () =>
     opcoes.insertErro
       ? { data: null, error: { message: 'db' } }
       : { data: [{ id: 'x' }], error: null },
   );
-  const insert = jest.fn().mockReturnValue({ select });
+  const insert = jest
+    .fn<(linhas: Record<string, unknown>[]) => {
+      select: typeof select;
+    }>()
+    .mockReturnValue({ select });
 
   const supabase = {
     client: {
