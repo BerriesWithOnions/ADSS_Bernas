@@ -8,6 +8,8 @@ describe('POST /obras multipart', () => {
   type ErroSupabase = {
     message: string;
     code?: string;
+    details?: string;
+    hint?: string;
   };
 
   type RetornoStorage = {
@@ -15,10 +17,9 @@ describe('POST /obras multipart', () => {
     error: ErroSupabase | null;
   };
 
-  type RetornoRpc = {
-    data: string | null;
-    error: ErroSupabase | null;
-  };
+  type RetornoRpc =
+    | { data: string; error: null }
+    | { data: null; error: ErroSupabase };
 
   type ParametrosRpc = {
     p_obra: {
@@ -33,13 +34,12 @@ describe('POST /obras multipart', () => {
     .mockResolvedValue({ error: null });
 
   const remove = jest
-    .fn<() => Promise<RetornoStorage>>()
+    .fn<(caminhos: string[]) => Promise<RetornoStorage>>()
     .mockResolvedValue({ error: null });
 
   const rpc = jest.fn<
     (nome: string, params: ParametrosRpc) => Promise<RetornoRpc>
   >();
-
   const imagem = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
   const prova = Buffer.from('%PDF-prova');
 
