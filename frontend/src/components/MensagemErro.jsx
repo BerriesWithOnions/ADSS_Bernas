@@ -17,7 +17,11 @@ const TEXTOS_PADRAO = {
 
 // erro: um ApiError (com .status e .message)
 // alertas: lista de alertas do backend, ex.: [{ tipo: 'SEMELHANCA', obrasSemelhantes: [...] }]
-export default function MensagemErro({ erro, alertas = [] }) {
+export default function MensagemErro({
+  erro,
+  alertas = [],
+  preferirMensagemDoServidor = false,
+}) {
   if (!erro && alertas.length === 0) {
     return null;
   }
@@ -26,7 +30,9 @@ export default function MensagemErro({ erro, alertas = [] }) {
   const texto = erro
     ? erro.status === 0
       ? erro.message
-      : (TEXTOS_PADRAO[erro.status] ?? erro.message)
+       : preferirMensagemDoServidor
+        ? erro.message
+        : (TEXTOS_PADRAO[erro.status] ?? erro.message)
     : null;
 
   return (
