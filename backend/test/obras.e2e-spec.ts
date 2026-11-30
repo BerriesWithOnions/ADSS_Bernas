@@ -232,3 +232,48 @@ describe('DELETE /obras/:id (AT-58 + AT-49)', () => {
     await del('123').expect(403);
   });
 });
+
+
+describe('GET /obras/:id/imagem', () => {
+  let app: INestApplication;
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  let caminhos: string[];
+
+  beforeEach(async () => {
+    const contexto = await subir({
+      arquivo_obra: [
+        { id: 'f1', obra_id: OBRA_A, categoria: 'comprovante_titularidade', mime_type: 'image/png', bucket: 'obras', caminho_storage: 'prova.png', criado_em: '2026-01-01' },
+        { id: 'f2', obra_id: OBRA_A, categoria: 'imagem', mime_type: 'image/png', bucket: 'obras', caminho_storage: 'foto.png', criado_em: '2026-01-02' },
+        { id: 'f3', obra_id: OBRA_B, categoria: 'comprovante_titularidade', mime_type: 'image/png', bucket: 'obras', caminho_storage: 'outra-prova.png', criado_em: '2026-01-01' },
+      ],
+    });
+    app = contexto.app;
+    caminhos = [];
+    contexto.banco.service.client.storage = {
+      from: () => ({
+        download: async (caminho: string) => {
+          caminhos.push(caminho);
+          return { data: new Blob([Uint8Array.from(png)]), error: null };
+        },
+      }),
+    };
+  });
+  afterEach(async () => app.close());
+
+  it('retorna a imagem e nunca o comprovante', async () => {
+    const res = await request(app.getHttpServer()).get(`/obras/${OBRA_A}/imagem`)
+      .expect(200).expect('Content-Type', 'image/png');
+    expect(res.body).toEqual(png);
+    expect(caminhos).toEqual(['foto.png']);
+  });
+
+  it('404 quando ha somente comprovante', async () => {
+    await request(app.getHttpServer()).get(`/obras/${OBRA_B}/imagem`).expect(404);
+    expect(caminhos).toEqual([]);
+  });
+
+  it('404 quando a obra foi excluida', async () => {
+    await request(app.getHttpServer()).get(`/obras/${OBRA_EXCLUIDA}/imagem`).expect(404);
+    expect(caminhos).toEqual([]);
+  });
+});

@@ -7,6 +7,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   HttpCode,
   Param,
   ParseUUIDPipe,
@@ -49,6 +50,13 @@ export class ObrasController {
     @Query('status') status?: string,
   ) {
     return this.obras.listar(artistaId, titulo, status);
+  }
+
+  @Get(':id/imagem')
+  @Header('Cache-Control', 'no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  imagem(@Param('id', ParseUUIDPipe) id: string) {
+    return this.obras.imagem(id);
   }
 
   @Get(':id')
