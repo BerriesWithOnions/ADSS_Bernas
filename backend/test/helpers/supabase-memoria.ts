@@ -1,152 +1,94 @@
-/**
- * Banco falso em memoria que imita o trecho do supabase-js usado pelo backend
- * (from/select/insert/update/eq/is/ilike/order/limit/maybeSingle/single).
- *
- * Por que nao usar o Supabase de verdade nos testes de integracao?
- *  - evento_auditoria e imutavel (AT-62): cada teste deixaria linhas para sempre;
- *  - os testes ficam rapidos, repetiveis e rodam sem .env nem internet.
- */
 type Linha = Record<string, any>;
 type Erro = { message: string; code?: string } | null;
 
 export interface OpcoesFake {
-  /** Tabelas que devem responder com erro de banco (simula queda/falha). */
   falharEm?: string[];
 }
 
+/** Fake simples do supabase-js para testes HTTP sem .env, internet ou banco real. */
 export function criarSupabaseEmMemoria(
   dadosIniciais: Record<string, Linha[]> = {},
   opcoes: OpcoesFake = {},
 ) {
   const tabelas: Record<string, Linha[]> = {};
   for (const [nome, linhas] of Object.entries(dadosIniciais)) {
-    tabelas[nome] = linhas.map((l) => ({ ...l }));
+    tabelas[nome] = linhas.map((linha) => ({ ...linha }));
   }
   const tabela = (nome: string): Linha[] => (tabelas[nome] ??= []);
+  const escapar = (valor: string) => valor.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
   const regexIlike = (padrao: string) => {
-    // converte o padrao do ILIKE (%) em regex; "\%" e "\_" sao literais
-    const corpo = padrao
-      .split(/(\\.|%)/)
-      .map((parte) => {
-        if (parte === '%') return '.*';
-        if (parte.startsWith('\\')) return escapar(parte[1]);
-        return escapar(parte);
-      })
-      .join('');
+    const corpo = padrao.split(/(\\.|%)/).map((parte) => {
+      if (parte === '%') return '.*';
+      if (parte.startsWith('\\')) return escapar(parte[1]);
+      return escapar(parte);
+    }).join('');
     return new RegExp(`^${corpo}$`, 'i');
   };
-  const escapar = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
   function from(nome: string) {
-    let op: 'select' | 'insert' | 'update' = 'select';
+    let operacao: 'select' | 'insert' | 'update' = 'select';
     let payload: any;
     let colunas = '*';
-    const filtros: Array<(l: Linha) => boolean> = [];
-    const ordens: Array<{ col: string; asc: boolean }> = [];
+    const filtros: Array<(linha: Linha) => boolean> = [];
+    const ordens: Array<{ coluna: string; asc: boolean }> = [];
     let limite: number | undefined;
 
-    const executar = (): { data: any; error: Erro } => {
-      if (opcoes.falharEm?.includes(nome)) {
-        return { data: null, error: { message: 'falha simulada do banco' } };
+    const projetar = (linha: Linha): Linha => {
+      const saida: Linha = { ...linha };
+      if (colunas.includes('arquivos:arquivo_obra')) {
+        saida.arquivos = tabela('arquivo_obra').filter((arquivo) => arquivo.obra_id === linha.id);
       }
+      if (colunas.includes('eventos:evento_auditoria')) {
+        saida.eventos = tabela('evento_auditoria').filter((evento) => evento.obra_id === linha.id);
+      }
+      if (operacao === 'update' && colunas === 'id') return { id: linha.id };
+      return saida;
+    };
 
-      if (op === 'insert') {
-        const novas = (Array.isArray(payload) ? payload : [payload]).map(
-          (p: Linha) => ({
-            id: p.id ?? crypto.randomUUID(),
-            criado_em: new Date().toISOString(),
-            ...p,
-          }),
-        );
+    const executar = (): { data: any; error: Erro } => {
+      if (opcoes.falharEm?.includes(nome)) return { data: null, error: { message: 'falha simulada do banco' } };
+      if (operacao === 'insert') {
+        const novas = (Array.isArray(payload) ? payload : [payload]).map((linha: Linha) => ({
+          id: linha.id ?? crypto.randomUUID(), criado_em: new Date().toISOString(), ...linha,
+        }));
         tabela(nome).push(...novas);
         return { data: novas, error: null };
       }
-
-      let alvo = tabela(nome).filter((l) => filtros.every((f) => f(l)));
-
-      if (op === 'update') {
-        alvo.forEach((l) => Object.assign(l, payload));
-      }
-
+      let alvo = tabela(nome).filter((linha) => filtros.every((filtro) => filtro(linha)));
+      if (operacao === 'update') alvo.forEach((linha) => Object.assign(linha, payload));
       alvo = [...alvo].sort((a, b) => {
-        for (const { col, asc } of ordens) {
-          if (a[col] === b[col]) continue;
-          const r = a[col] > b[col] ? 1 : -1;
-          return asc ? r : -r;
+        for (const { coluna, asc } of ordens) {
+          if (a[coluna] === b[coluna]) continue;
+          const resultado = a[coluna] > b[coluna] ? 1 : -1;
+          return asc ? resultado : -resultado;
         }
         return 0;
       });
-
       if (limite !== undefined) alvo = alvo.slice(0, limite);
-
-      return { data: alvo.map((l) => projetar(l)), error: null };
-    };
-
-    // Imita a sintaxe de relacoes do PostgREST usada em ObrasService.detalhar
-    const projetar = (l: Linha): Linha => {
-      const saida: Linha = { ...l };
-      if (colunas.includes('arquivos:arquivo_obra')) {
-        saida.arquivos = tabela('arquivo_obra').filter((a) => a.obra_id === l.id);
-      }
-      if (colunas.includes('eventos:evento_auditoria')) {
-        saida.eventos = tabela('evento_auditoria').filter((e) => e.obra_id === l.id);
-      }
-      if (op === 'update' && colunas === 'id') return { id: l.id };
-      return saida;
+      return { data: alvo.map(projetar), error: null };
     };
 
     const unico = (exigir: boolean) => {
       const { data, error } = executar();
       if (error) return { data: null, error };
       const linha = (data as Linha[])[0] ?? null;
-      if (!linha && exigir) {
-        return { data: null, error: { message: 'Nenhuma linha', code: 'PGRST116' } };
-      }
+      if (!linha && exigir) return { data: null, error: { message: 'Nenhuma linha', code: 'PGRST116' } };
       return { data: linha, error: null };
     };
 
     const builder: any = {
-      select(cols = '*') {
-        colunas = cols;
-        return builder;
-      },
-      insert(p: unknown) {
-        op = 'insert';
-        payload = p;
-        return builder;
-      },
-      update(p: unknown) {
-        op = 'update';
-        payload = p;
-        return builder;
-      },
-      eq(col: string, valor: unknown) {
-        filtros.push((l) => l[col] === valor);
-        return builder;
-      },
-      is(col: string, valor: unknown) {
-        filtros.push((l) => (valor === null ? l[col] == null : l[col] === valor));
-        return builder;
-      },
-      ilike(col: string, padrao: string) {
-        const r = regexIlike(padrao);
-        filtros.push((l) => typeof l[col] === 'string' && r.test(l[col]));
-        return builder;
-      },
-      order(col: string, o?: { ascending?: boolean }) {
-        ordens.push({ col, asc: o?.ascending ?? true });
-        return builder;
-      },
-      limit(n: number) {
-        limite = n;
-        return builder;
-      },
+      select(selecao = '*') { colunas = selecao; return builder; },
+      insert(dados: unknown) { operacao = 'insert'; payload = dados; return builder; },
+      update(dados: unknown) { operacao = 'update'; payload = dados; return builder; },
+      eq(coluna: string, valor: unknown) { filtros.push((linha) => linha[coluna] === valor); return builder; },
+      is(coluna: string, valor: unknown) { filtros.push((linha) => valor === null ? linha[coluna] == null : linha[coluna] === valor); return builder; },
+      ilike(coluna: string, padrao: string) { const regex = regexIlike(padrao); filtros.push((linha) => typeof linha[coluna] === 'string' && regex.test(linha[coluna])); return builder; },
+      order(coluna: string, opcoesOrdem?: { ascending?: boolean }) { ordens.push({ coluna, asc: opcoesOrdem?.ascending ?? true }); return builder; },
+      limit(quantidade: number) { limite = quantidade; return builder; },
       maybeSingle: async () => unico(false),
       single: async () => unico(true),
-      then(res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) {
-        return Promise.resolve(executar()).then(res, rej);
-      },
+      then(resolve: (valor: unknown) => unknown, reject?: (erro: unknown) => unknown) { return Promise.resolve(executar()).then(resolve, reject); },
     };
     return builder;
   }
