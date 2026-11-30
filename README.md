@@ -1,183 +1,162 @@
-# ADSS — Autentificador de Galeria de Arte (UC-03 Registrar obra)
+# ADSS — Autentificador de Galeria de Arte
 
-Projeto acadêmico da disciplina Análise e Desenvolvimento de Sistemas de Software (ADSS), da Universidade Estadual de Maringá (UEM). Esta entrega tem como objetivo implementar o caso de uso **UC-03 — Registrar obra**, com interface web em React, API REST em NestJS e banco PostgreSQL no Supabase.
+Projeto acadêmico da disciplina de Análise e Desenvolvimento de Sistemas de Software da Universidade Estadual de Maringá (UEM). A entrega implementa o **UC-03 — Registrar obra** e as operações de consulta, edição e exclusão lógica do acervo.
 
-## O que está implementado
+## Como funciona o registro
 
-- **Registrar obra**: formulário com upload de imagens e prova de titularidade. Existem serviços de apoio para hash, arquivos, titularidade, semelhança e auditoria, mas a rota `POST /obras` não está conectada nesta versão.
-- **Listar e filtrar obras** (`GET /obras`) e **consultar uma obra** com arquivos e eventos (`GET /obras/:id`).
-- **Editar obra** (`PATCH /obras/:id`) e **excluir obra** (`DELETE /obras/:id`, exclusão lógica).
-- **Controle de permissão** por cabeçalho `X-User-Id`: os perfis `ARTISTA` e `GALERIA` podem editar e excluir; a edição também exige que o ator seja quem registrou a obra.
-- **Seletor de ator** na interface, com os usuários de `database/seed.sql`.
+Um artista ou uma galeria seleciona seu usuário de demonstração, preenche os dados da obra e envia as imagens e a prova de titularidade. A interface envia o formulário à API pelo endpoint `POST /obras`.
 
-> **Limites importantes:** o seletor de ator não é login. O ID é escolhido no navegador, só para demonstração, e qualquer cliente HTTP pode enviar um `X-User-Id` falso. A chave `SUPABASE_SECRET_KEY` é exclusiva do backend: nunca a coloque no Git nem em variáveis `VITE_*`. Blockchain e armazenamento descentralizado são simulados: o evento fica com status `PENDENTE`.
+O backend valida o perfil do ator, a titularidade, os dados da obra e os arquivos. Em seguida, calcula os hashes SHA-256, verifica obras semelhantes e envia os anexos ao Supabase Storage. A função PostgreSQL `registrar_obra_uc03` grava a obra, os metadados dos arquivos e o evento de auditoria do registro na mesma transação.
+
+Em caso de sucesso, a API responde com HTTP `201` e devolve `id`, `protocolo`, `hashRegistro`, `status` e `alertas`. O protocolo segue o formato `REG-AAAA-NNNNNN`. O registro inicia com status `PENDENTE`, pois a confirmação em blockchain é simulada.
+
+- **Duplicidade:** um hash de conteúdo já registrado gera HTTP `409`.
+- **Semelhança:** uma obra do mesmo artista com título normalizado semelhante pode gerar um alerta no retorno do cadastro.
+- **Titularidade:** um artista registra obras de sua autoria. Uma galeria pode registrar em nome de um artista. A prova de titularidade é obrigatória.
 
 ## Tecnologias
 
-| Camada | Tecnologia |
+| Área | Tecnologias |
 |---|---|
-| Interface | React + Vite |
-| API | NestJS + TypeScript |
-| Banco e arquivos | PostgreSQL e Storage do Supabase |
-| Testes | Jest (backend), lint e build (frontend) |
-| Diagramas | Mermaid |
+| API REST | Node.js, NestJS e TypeScript |
+| Validação | `ValidationPipe`, `class-validator` e `class-transformer` |
+| Banco de dados | PostgreSQL no Supabase, SQL e PL/pgSQL |
+| Arquivos e integridade | Multer, Supabase Storage e SHA-256 |
+| Interface web | React, React Router, Vite e CSS |
+| Testes do backend | Jest, `@nestjs/testing` e Supertest |
+| Verificações do frontend | Oxlint e build do Vite |
+| Documentação | Markdown e diagramas Mermaid |
 
-## Estrutura
+## Estrutura do repositório
 
-```text
-.
-├── backend/               # API NestJS
-│   └── src/
-│       ├── obras/         # controllers e services de obras
-│       ├── arquivos/      # upload e regras de arquivos
-│       ├── auditoria/     # registro de eventos
-│       ├── hash/          # SHA-256 do conteúdo
-│       ├── common/guards/ # PermissaoGuard (X-User-Id)
-│       └── supabase/      # conexão com o banco
-├── frontend/              # Interface React/Vite
-├── database/              # schema.sql, seed.sql e migrations/
-├── docs/                  # requisitos, regras e diagramas
-└── implementacao_caso_de_uso.md
-```
+| Diretório | Conteúdo |
+|---|---|
+| `backend/src/` | API, regras de obras, arquivos, hash, titularidade, permissões e auditoria |
+| `backend/test/` | Testes e2e dos endpoints e implementação do Supabase em memória |
+| `frontend/src/` | Páginas, componentes, seletor de ator e comunicação com a API |
+| `database/` | Esquema PostgreSQL, migrações e usuários de demonstração |
+| `docs/` | Regras de negócio, requisitos, casos de uso e diagramas |
+| `implementacao_UC/` | Material de planejamento da implementação |
 
-## 1. Pré-requisitos
+## Executar localmente
 
-- Git
-- Node.js 24 LTS e npm
-- Um projeto no [Supabase](https://supabase.com/) com acesso ao SQL Editor
+São necessários Git, Node.js 24 com npm e um projeto no Supabase. Os comandos abaixo usam PowerShell e partem da raiz do repositório.
 
-## 2. Preparar o banco (Supabase)
+### 1. Preparar o Supabase
 
-1. Crie um projeto no Supabase e abra o **SQL Editor**.
-2. Execute `database/schema.sql`.
-3. Execute as migrações de `database/migrations/` em ordem de data/nome.
-4. Execute `database/seed.sql` para cadastrar os usuários de teste.
-5. Crie um **bucket** de Storage com o nome `obras`.
-6. Anote a URL do projeto e a chave `secret` (Settings → API).
+Para um **banco novo**, execute os arquivos no SQL Editor nesta ordem:
 
-Confira os usuários:
+1. `database/schema.sql`
+2. `database/migrations/002_sprint2_obras_auditoria.sql`
+3. `database/migrations/20261120_at51_uuid_protocolo.sql`
+4. `database/migrations/20261121_at55_filtros_obra.sql`
+5. `database/migrations/20261123_at62_auditoria_imutavel.sql`
+6. `database/migrations/20261130_registrar_obra_uc03.sql`
+7. `database/seed.sql`
+
+Em **Storage**, crie o bucket `obras`. Se estiver usando o banco compartilhado da equipe, confira com ela quais migrações já foram aplicadas. Para verificar se a função usada pelo cadastro está instalada:
 
 ```sql
-SELECT id, nome, email, perfil FROM public.usuario ORDER BY perfil, nome;
+SELECT to_regprocedure('public.registrar_obra_uc03(jsonb,jsonb)');
 ```
 
-## 3. Executar o backend
+O resultado esperado é `registrar_obra_uc03(jsonb,jsonb)`.
 
-```bash
+### 2. Iniciar o backend
+
+Na primeira configuração, crie o arquivo local de variáveis:
+
+```powershell
 cd backend
-cp .env.example .env
+Copy-Item .env.example .env
 ```
 
-Preencha o `backend/.env`:
+Preencha `backend/.env` com os valores do projeto:
 
-```env
+```dotenv
 SUPABASE_URL=https://SEU-PROJETO.supabase.co
 SUPABASE_SECRET_KEY=SUA_CHAVE_PRIVADA
 SUPABASE_BUCKET=obras
 PORT=3000
-FRONTEND_URL=http://localhost:5173
+FRONTEND_ORIGIN=http://localhost:5173
 ```
 
-Instale e inicie:
+A chave privada deve ficar exclusivamente no backend. Mantenha o `.env` fora do Git.
 
-```bash
-npm install
+```powershell
+npm ci
 npm run start:dev
 ```
 
-A API fica em `http://localhost:3000`. Para checar a conexão com o banco, abra `http://localhost:3000/health/db`.
+Abra `http://localhost:3000/health/db` para verificar a conexão da API com o banco.
 
-## 4. Executar o frontend
+### 3. Iniciar o frontend
 
-Em outro terminal:
+Abra um segundo terminal na raiz do repositório:
 
-```bash
+```powershell
 cd frontend
-cp .env.example .env
-npm install
+Copy-Item .env.example .env
+npm ci
 npm run dev
 ```
 
-O `frontend/.env` tem uma única variável, `VITE_API_URL=http://localhost:3000`. Abra o endereço mostrado pelo Vite (normalmente `http://localhost:5173`).
+Use `VITE_API_URL=http://localhost:3000` em `frontend/.env`. Abra o endereço exibido pelo Vite. Se ele usar outra porta, ajuste `FRONTEND_ORIGIN` no backend e reinicie a API.
 
-## 5. Como usar
+### 4. Experimentar o fluxo
 
-1. No topo da tela, escolha o **ator de demonstração**. Marina Alves, Rafael Duarte e Galeria Horizonte (perfis `ARTISTA` e `GALERIA`) podem editar (somente obras que registraram) e excluir; os demais recebem erro 403 nessas ações.
-2. **Obras**: lista as obras e filtra por título. Clique em uma obra para ver detalhes, arquivos e histórico de auditoria.
-3. **Registrar obra (interface; envio pendente nesta versão)**: preencha título, IDs do artista e do titular (UUIDs do seed), técnica, dimensões e data de criação; anexe imagens e a prova de titularidade.
-4. **Editar / Excluir**: na página da obra. A exclusão é lógica: a obra some das listas, mas continua no banco.
+1. Selecione **Marina Alves** como ator de demonstração.
+2. Abra **Registrar obra**. Para testar com a própria artista como titular, use `00000000-0000-4000-8000-000000000001` em `artistaId` e `titularId`.
+3. Preencha título, técnica, dimensões e data de criação. Anexe pelo menos uma imagem e uma prova de titularidade.
+4. Envie o formulário e confira o protocolo. Abra a obra na lista para consultar os arquivos e o histórico.
+5. Para testar duplicidade, repita o registro com os mesmos dados e arquivos. A API deve responder com HTTP `409`.
 
-## 6. API
+O seletor representa os usuários de `database/seed.sql` e envia o ID escolhido no cabeçalho `X-User-Id`. Esse mecanismo serve à demonstração acadêmica e não autentica a identidade do usuário.
 
-| Método | Rota | Permissão | Resposta de sucesso |
-|---|---|---|---|
-| `POST` (previsto) | `/obras` | Artista ou Galeria | 201 após integração |
-| `GET` | `/obras` | livre | lista (filtros `artistaId`, `titulo`, `status`) |
-| `GET` | `/obras/:id` | livre | obra com arquivos e eventos |
-| `PATCH` | `/obras/:id` | Artista ou Galeria que registrou a obra | resumo da atualização |
-| `DELETE` | `/obras/:id` | Artista ou Galeria | `204`, sem corpo |
-| `GET` | `/health/db` | livre | estado da conexão com o banco |
+## Endpoints
 
-A interface envia `X-User-Id` quando há um ator selecionado. As rotas GET não exigem esse cabeçalho.
+| Método | Rota | Comportamento |
+|---|---|---|
+| `POST` | `/obras` | Registra a obra com imagens e prova de titularidade. Retorna `201` com o protocolo. |
+| `GET` | `/obras` | Lista obras e aceita os filtros `artistaId`, `titulo` e `status`. |
+| `GET` | `/obras/:id` | Consulta a obra, os arquivos vinculados e os eventos de auditoria. |
+| `GET` | `/obras/:id/imagem` | Retorna a imagem da obra quando disponível. |
+| `PATCH` | `/obras/:id` | Atualiza os dados permitidos. A edição exige o ator que registrou a obra. |
+| `DELETE` | `/obras/:id` | Faz a exclusão lógica e retorna `204` sem corpo. |
+| `GET` | `/health/db` | Verifica a conexão do backend com o banco. |
 
-**Registro (`POST /obras`, contrato previsto)** usa `multipart/form-data`:
+O `POST /obras` recebe `multipart/form-data`. Os campos de texto são `titulo`, `artistaId`, `titularId`, `tecnica`, `alturaCm`, `larguraCm`, `profundidadeCm` e `dataCriacao`. O campo `imagens` aceita de 1 a 10 imagens JPG ou PNG. O campo `provaTitularidade` recebe um arquivo JPG, PNG ou PDF. O limite é de 10 MiB por arquivo.
 
-- campos de texto: `titulo`, `artistaId`, `titularId`, `tecnica`, `alturaCm`, `larguraCm`, `profundidadeCm`, `dataCriacao` (AAAA-MM-DD);
-- arquivos `imagens`: de 1 a 10, JPG ou PNG;
-- arquivo `provaTitularidade`: um, JPG, PNG ou PDF;
-- limite de 10 MB por arquivo; o conteúdo é conferido além do tipo informado.
+As rotas de escrita exigem um ator com perfil `ARTISTA` ou `GALERIA`. Entre as respostas de erro estão `400` para dados inválidos, `403` para falha de permissão, `404` para obra ausente, `409` para duplicidade e `422` para falha na comprovação de titularidade.
 
-**Edição:** aceita JSON com título, técnica, dimensões e data de criação. O hash é recalculado quando há mudanças, o status volta a `PENDENTE` e um evento `EDITAR` é inserido. `artistaId` e `titularId` não podem ser alterados (regra RN-011; mudar o titular seria transferência).
+## Auditoria e exclusão
 
-**Erros previstos e implementados (conforme a rota):**
+O registro grava um evento `REGISTRAR`. A edição registra `EDITAR` quando há alteração. A trilha de auditoria possui proteção contra atualização e exclusão de eventos.
 
-| Código | Quando |
-|---|---|
-| `400` | campo faltando ou inválido, ID que não é UUID, arquivo inválido |
-| `403` | `X-User-Id` ausente, inválido, de usuário inexistente ou de perfil sem permissão |
-| `404` | obra não encontrada ou já excluída |
-| `409` | obra já registrada (mesmo hash de conteúdo) |
-| `422` | titularidade não comprovada (serviço de apoio ao registro) |
-| `500` | falha interna |
-| `503` | falha na consulta de saúde do banco |
+Na versão atual, o `DELETE /obras/:id` preenche `excluida_em`. A obra sai das consultas de obras ativas e permanece no banco. A integração desse endpoint com o evento `EXCLUIR` continua pendente.
 
-## 7. Testes
+## Testes e build
 
-```bash
-cd backend
-npm run build
-npm test
-npm run test:e2e
+Na raiz, com as dependências instaladas:
 
-cd ../frontend
-npm run build
-npm run lint
+```powershell
+npm --prefix backend run build
+npm --prefix backend test -- --runInBand
+npm --prefix backend run test:e2e -- --runInBand
+npm --prefix frontend run lint
+npm --prefix frontend run build
 ```
 
-Os testes de integração usam uma implementação do Supabase em memória; não comprovam a integração com o serviço real.
+Os testes unitários verificam regras e serviços. Os testes e2e exercitam os endpoints HTTP com o Supabase simulado. Para validar credenciais, migrações e Storage do ambiente, execute também o fluxo de cadastro pela interface.
 
-## 8. Fluxo de trabalho no Git
+## Documentação e colaboração
 
-Cada tarefa do Jira vira uma branch (por exemplo `at-77-readme-docs`), criada a partir da `dev`. O merge vai sempre de baixo para cima: **tarefa → `dev` → `main`**, por pull request. Antes de commitar, confira com `git status` que nenhum `.env` foi adicionado.
+- [Visão geral](docs/01-geral.md)
+- [Regras de negócio](docs/02-regras_negocio.md)
+- [Requisitos funcionais](docs/03-requisitos_funcionais.md)
+- [Requisitos não funcionais](docs/04-requisitos_nao_funcionais.md)
+- [Casos de uso](docs/05-casos_de_uso.md)
+- [Diagramas de classes e sequência do UC-03](docs/diagramas/uc03.md)
+- [Descrição da implementação do caso de uso](implementacao_caso_de_uso.md)
 
-## 9. Documentação
-
-- [Visão geral](docs/01-geral.md), [regras de negócio](docs/02-regras_negocio.md), [requisitos funcionais](docs/03-requisitos_funcionais.md), [requisitos não funcionais](docs/04-requisitos_nao_funcionais.md) e [casos de uso](docs/05-casos_de_uso.md).
-- [Estado da implementação](docs/06-estado_implementacao.md).
-- [Diagramas de classes e de sequência](docs/diagramas/uc03.md) (Mermaid).
-- Descrição do UC-03: `implementacao_caso_de_uso.md`.
-
-## 10. Segurança e observações
-
-- `X-User-Id` identifica um ator de teste, não autentica ninguém.
-- As políticas de acesso (RLS) do Supabase devem ser revisadas antes de qualquer uso real.
-- A interface mostra metadados dos arquivos (nome, tipo, tamanho e hash); não gera links públicos de download.
-- O registro de auditoria é apenas de inserção: eventos não são alterados.
-
-## 11. Pendências identificadas nesta versão
-
-- Integrar a rota POST aos serviços de registro, arquivos, titularidade, semelhança e auditoria.
-- Integrar a auditoria à exclusão lógica e revisar a regra de autorização da exclusão.
-- Ativar e verificar a validação dos DTOs: `main.ts` importa `ValidationPipe`, mas não o configura.
-- Conferir a injeção de dependências em `AppModule` (providers repetidos e dependências de titularidade/auditoria).
-- Executar build e testes antes do merge final.
+As tarefas são acompanhadas no Jira. Cada alteração entra por pull request na `dev`; a versão de entrega é integrada à `main`.
