@@ -5,10 +5,29 @@ import { USUARIOS, usuariosSeed } from './dados';
 describe('POST /obras multipart', () => {
   let contexto: Awaited<ReturnType<typeof criarApp>>;
 
-  const upload = jest.fn().mockResolvedValue({ error: null });
-  const remove = jest.fn().mockResolvedValue({ error: null });
-  const rpc = jest.fn();
+type ParametrosRpc = {
+  p_obra: { registrado_por: string };
+  p_arquivos: unknown[];
+};
 
+type RespostaRpc =
+  | { data: string; error: null }
+  | {
+      data: null;
+      error: {
+        code: string;
+        message: string;
+        details?: string;
+        hint?: string;
+      };
+    };
+
+const upload = jest.fn(async () => ({ error: null }));
+const remove = jest.fn(async () => ({ error: null }));
+
+const rpc = jest.fn<
+  (nome: string, parametros: ParametrosRpc) => Promise<RespostaRpc>
+>();
   const imagem = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
   const prova = Buffer.from('%PDF-prova');
 
