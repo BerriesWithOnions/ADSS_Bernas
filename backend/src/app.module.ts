@@ -11,7 +11,6 @@ import { HashModule } from './hash/hash.module';
 import { AuditoriaModule } from './auditoria/auditoria.module';
 import { ObrasModule } from './obras/obras.module';
 
-import { AuditoriaModule } from './auditoria/auditoria.module';
 
 import { ArquivosModule } from './arquivos/arquivos.module';
 
