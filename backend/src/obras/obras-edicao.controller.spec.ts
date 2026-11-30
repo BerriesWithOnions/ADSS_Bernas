@@ -5,6 +5,7 @@ import { USUARIOS_LOOKUP } from '../common/guards/permissao.guard';
 import { ObrasEdicaoController } from './obras-edicao.controller';
 import { ObrasEdicaoService } from './obras-edicao.service';
 import { PermissaoGuard } from '../common/guards/permissao.guard';
+import { jest } from '@jest/globals';
 
 const ARTISTA_ID = '00000000-0000-4000-8000-000000000001';
 const COLECIONADOR_ID = '00000000-0000-4000-8000-000000000004';

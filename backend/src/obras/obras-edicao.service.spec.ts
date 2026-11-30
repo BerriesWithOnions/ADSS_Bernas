@@ -10,6 +10,7 @@ import { HashService } from '../hash/hash.service';
 import { criarFakeSupabase, Resposta } from '../test-utils/fake-supabase';
 import { montarPayloadHash } from './obra-hash';
 import { ObrasEdicaoService } from './obras-edicao.service';
+import { jest } from '@jest/globals';
 
 const ATOR = { id: 'user-1', nome: 'Marina', email: 'm@t.com', perfil: 'ARTISTA' };
 
