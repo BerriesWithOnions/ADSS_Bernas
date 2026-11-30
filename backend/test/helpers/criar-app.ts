@@ -1,4 +1,4 @@
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 
 import { AppModule } from '../../src/app.module';
@@ -22,8 +22,15 @@ export async function criarApp(dados: Dados = {}, opcoes: Opcoes = {}) {
     .compile();
 
   const app: INestApplication = modulo.createNestApplication();
-  // Se o main.ts passar a registrar pipes globais (ex.: ValidationPipe da
-  // AT-57), registre os mesmos aqui para os testes refletirem a aplicacao real.
+  // Mesma configuracao do src/main.ts. Se ela mudar la, mude aqui tambem,
+  // senao os testes deixam de refletir a aplicacao real.
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    }),
+  );
   await app.init();
 
   return { app, banco };

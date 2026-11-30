@@ -12,6 +12,11 @@ type Erro = { message: string; code?: string } | null;
 export interface OpcoesFake {
   /** Tabelas que devem responder com erro de banco (simula queda/falha). */
   falharEm?: string[];
+  /**
+   * Colunas UNIQUE por tabela, ex.: { obra: ['hash_conteudo'] }.
+   * Violacao devolve o erro 23505, como o Postgres (usado no 409 da RN-005).
+   */
+  unicos?: Record<string, string[]>;
 }
 
 export function criarSupabaseEmMemoria(
@@ -59,6 +64,7 @@ export function criarSupabaseEmMemoria(
             ...p,
           }),
         );
+        if (novas.some((n: Linha) => viola(n))) return erroUnico();
         tabela(nome).push(...novas);
         return { data: novas, error: null };
       }
@@ -66,6 +72,8 @@ export function criarSupabaseEmMemoria(
       let alvo = tabela(nome).filter((l) => filtros.every((f) => f(l)));
 
       if (op === 'update') {
+        // valida antes de alterar: se violar, nada e gravado (como no Postgres)
+        if (alvo.some((l) => viola({ ...l, ...payload }, l))) return erroUnico();
         alvo.forEach((l) => Object.assign(l, payload));
       }
 
@@ -82,6 +90,21 @@ export function criarSupabaseEmMemoria(
 
       return { data: alvo.map((l) => projetar(l)), error: null };
     };
+
+    const viola = (candidata: Linha, propria?: Linha): boolean =>
+      (opcoes.unicos?.[nome] ?? []).some(
+        (col) =>
+          candidata[col] != null &&
+          tabela(nome).some((l) => l !== propria && l[col] === candidata[col]),
+      );
+
+    const erroUnico = (): { data: null; error: Erro } => ({
+      data: null,
+      error: {
+        code: '23505',
+        message: 'duplicate key value violates unique constraint',
+      },
+    });
 
     // Imita a sintaxe de relacoes do PostgREST usada em ObrasService.detalhar
     const projetar = (l: Linha): Linha => {
