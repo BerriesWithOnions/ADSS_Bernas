@@ -65,13 +65,13 @@ export default function RegistrarObra() {
   }
 
   return (
-    <main style={{ padding: '1rem', maxWidth: '32rem' }}>
-      <h1>Registrar obra</h1>
+    <main className="page-container form-page">
+      <div className="page-heading"><div><span className="eyebrow">ACERVO / REGISTRO</span><h1>Registrar obra</h1><p>Adicione os dados da obra e os documentos de titularidade.</p></div></div>
       <MensagemErro erro={erro} alertas={alertas} />
 
       <form
         onSubmit={enviar}
-        style={{ display: 'grid', gap: '0.75rem' }}
+        className="art-form"
       >
         <label>
           Título
