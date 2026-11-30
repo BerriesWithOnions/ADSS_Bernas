@@ -5,15 +5,49 @@ import { USUARIOS, usuariosSeed } from './dados';
 describe('POST /obras multipart', () => {
   let contexto: Awaited<ReturnType<typeof criarApp>>;
 
-  const upload = jest.fn().mockResolvedValue({ error: null });
-  const remove = jest.fn().mockResolvedValue({ error: null });
-  const rpc = jest.fn();
+  type ErroSupabase = {
+    message: string;
+    code?: string;
+  };
+
+  type RetornoStorage = {
+    data?: unknown;
+    error: ErroSupabase | null;
+  };
+
+  type RetornoRpc = {
+    data: string | null;
+    error: ErroSupabase | null;
+  };
+
+  type ParametrosRpc = {
+    p_obra: {
+      registrado_por: string;
+      [chave: string]: unknown;
+    };
+    p_arquivos: Record<string, unknown>[];
+  };
+
+  const upload = jest
+    .fn<() => Promise<RetornoStorage>>()
+    .mockResolvedValue({ error: null });
+
+  const remove = jest
+    .fn<() => Promise<RetornoStorage>>()
+    .mockResolvedValue({ error: null });
+
+  const rpc = jest.fn<
+    (nome: string, params: ParametrosRpc) => Promise<RetornoRpc>
+  >();
 
   const imagem = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
   const prova = Buffer.from('%PDF-prova');
 
   beforeEach(async () => {
-    jest.clearAllMocks();
+    jest.resetAllMocks();
+
+    upload.mockResolvedValue({ error: null });
+    remove.mockResolvedValue({ error: null });
 
     contexto = await criarApp({
       usuario: usuariosSeed,
@@ -81,4 +115,63 @@ describe('POST /obras multipart', () => {
 
     expect(remove).toHaveBeenCalledTimes(1);
   });
+    it('500 quando ocorre falha no Storage', async () => {
+    upload.mockResolvedValueOnce({
+      data: null,
+      error: { message: 'Falha simulada no Storage' },
+    });
+
+    await enviar()
+      .attach('imagens', imagem, 'mar.jpg')
+      .attach('provaTitularidade', prova, 'prova.pdf')
+      .expect(500);
+
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+    it('500 quando ocorre falha na persistência', async () => {
+    rpc.mockResolvedValueOnce({
+      data: null,
+      error: {
+        code: 'XX000',
+        message: 'Falha simulada na persistência',
+      },
+    });
+
+    await enviar()
+      .attach('imagens', imagem, 'mar.jpg')
+      .attach('provaTitularidade', prova, 'prova.pdf')
+      .expect(500);
+
+    expect(remove).toHaveBeenCalled();
+  });
+
+    it('400 quando o formato da imagem é inválido', async () => {
+    const arquivoInvalido = Buffer.from('Arquivo de texto');
+
+    await enviar()
+      .attach('imagens', arquivoInvalido, {
+        filename: 'obra.txt',
+        contentType: 'text/plain',
+      })
+      .attach('provaTitularidade', prova, 'prova.pdf')
+      .expect(400);
+
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+    it('400 quando o conteúdo não corresponde ao MIME', async () => {
+    const imagemInvalida = Buffer.from('Isto não é uma imagem');
+
+    await enviar()
+      .attach('imagens', imagemInvalida, {
+        filename: 'obra.jpg',
+        contentType: 'image/jpeg',
+      })
+      .attach('provaTitularidade', prova, 'prova.pdf')
+      .expect(400);
+
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
 });
