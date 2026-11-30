@@ -1,122 +1,89 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useState } from 'react';
+import { Link, Navigate, Route, Routes } from 'react-router-dom';
+import ListaObras from './pages/ListaObras.jsx';
+import RegistrarObra from './pages/RegistrarObra.jsx';
+import EditarObra from './pages/EditarObra.jsx';
+import DetalheObra from './pages/DetalheObra.jsx';
+import { getUserId, setUserId } from './services/api.js';
+import './App.css';
 
-function App() {
-  const [count, setCount] = useState(0)
+// IDs iguais aos usuários cadastrados em database/seed.sql.
+const ATORES = [
+  { id: '00000000-0000-4000-8000-000000000001', nome: 'Marina Alves', perfil: 'ARTISTA' },
+  { id: '00000000-0000-4000-8000-000000000002', nome: 'Rafael Duarte', perfil: 'ARTISTA' },
+  { id: '00000000-0000-4000-8000-000000000003', nome: 'Galeria Horizonte', perfil: 'GALERIA' },
+  { id: '00000000-0000-4000-8000-000000000004', nome: 'Carlos Menezes', perfil: 'COLECIONADOR' },
+  { id: '00000000-0000-4000-8000-000000000005', nome: 'Helena Prado', perfil: 'CERTIFICADOR' },
+  { id: '00000000-0000-4000-8000-000000000006', nome: 'Administrador Teste', perfil: 'ADMINISTRADOR' },
+];
 
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+function obterAtorInicial() {
+  const salvo = getUserId();
+  if (salvo && ATORES.some((ator) => ator.id === salvo)) return salvo;
+  const inicial = ATORES[0].id;
+  setUserId(inicial);
+  return inicial;
 }
 
-export default App
+export default function App() {
+  const [atorId, setAtorId] = useState(obterAtorInicial);
+  const ator = ATORES.find((item) => item.id === atorId) ?? ATORES[0];
+
+  function trocarAtor(evento) {
+    const novoId = evento.target.value;
+    // Atualiza o localStorage imediatamente: o serviço da API lê esse valor
+    // e envia o cabeçalho X-User-Id nas próximas requisições.
+    setUserId(novoId);
+    setAtorId(novoId);
+  }
+
+  return (
+    <div className="app-layout">
+      <header className="app-header">
+        <Link className="brand" to="/obras">
+          <span className="brand-mark">AG</span>
+          <span>
+            <strong>Autentificador de Galeria</strong>
+            <small>Gerenciamento de obras de arte</small>
+          </span>
+        </Link>
+
+        <nav className="main-nav" aria-label="Navegação principal">
+          <Link to="/obras">Obras</Link>
+          <Link to="/obras/nova">Registrar obra</Link>
+        </nav>
+
+        <label className="actor-picker">
+          <span>Ator de demonstração</span>
+          <select value={atorId} onChange={trocarAtor}>
+            {ATORES.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.nome} — {item.perfil}
+              </option>
+            ))}
+          </select>
+        </label>
+      </header>
+
+      <div className="actor-note">
+        <strong>{ator.nome}</strong>
+        <span>Perfil: {ator.perfil}</span>
+        <code>{ator.id}</code>
+        <span className="actor-warning">
+          Seletor para demonstração. Não substitui autenticação real.
+        </span>
+      </div>
+
+      <Routes>
+        <Route path="/" element={<Navigate replace to="/obras" />} />
+        <Route path="/obras" element={<ListaObras />} />
+        <Route path="/obras/nova" element={<RegistrarObra />} />
+        <Route path="/obras/:id" element={<DetalheObra />} />
+        <Route path="/obras/:id/editar" element={<EditarObra />} />
+        <Route path="*" element={<h1 className="page-container">Página não encontrada</h1>} />
+      </Routes>
+
+      <footer className="app-footer">UC-03 · Ambiente acadêmico de demonstração</footer>
+    </div>
+  );
+}
