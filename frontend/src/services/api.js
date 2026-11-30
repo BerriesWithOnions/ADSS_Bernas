@@ -83,6 +83,7 @@ export const api = {
     const consulta = params.toString();
     return request(`/obras${consulta ? `?${consulta}` : ''}`);
   },
+  imagemObra: (id) => `${API_URL}/obras/${encodeURIComponent(id)}/imagem`,
   detalharObra: (id) => request(`/obras/${id}`),
   registrarObra: (formData) =>
     request('/obras', { method: 'POST', body: formData }),

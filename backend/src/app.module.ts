@@ -11,9 +11,8 @@ import { HashModule } from './hash/hash.module';
 import { AuditoriaModule } from './auditoria/auditoria.module';
 import { ObrasModule } from './obras/obras.module';
 
-import { TitularidadeService } from './obras/titularidade.service';
-import { ObrasService } from './obras/obras.service';
-import { ObrasEdicaoService } from './obras/obras-edicao.service';
+
+import { ArquivosModule } from './arquivos/arquivos.module';
 
 @Module({
   imports: [
@@ -23,6 +22,8 @@ import { ObrasEdicaoService } from './obras/obras-edicao.service';
     SupabaseModule,
     HashModule,
     ObrasModule,
+    AuditoriaModule,
+    ArquivosModule,
   ],
 
   controllers: [
@@ -30,9 +31,8 @@ import { ObrasEdicaoService } from './obras/obras-edicao.service';
     HealthController,
   ],
 
-  providers: [ ObrasService, ObrasEdicaoService, TitularidadeService,
+  providers: [
+    AppService,
   ],
-
-  exports: [ObrasService, ObrasEdicaoService, TitularidadeService],
 })
 export class AppModule {}

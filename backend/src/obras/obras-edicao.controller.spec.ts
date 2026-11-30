@@ -5,6 +5,7 @@ import { USUARIOS_LOOKUP } from '../common/guards/permissao.guard';
 import { ObrasEdicaoController } from './obras-edicao.controller';
 import { ObrasEdicaoService } from './obras-edicao.service';
 import { PermissaoGuard } from '../common/guards/permissao.guard';
+import { jest } from '@jest/globals';
 
 const ARTISTA_ID = '00000000-0000-4000-8000-000000000001';
 const COLECIONADOR_ID = '00000000-0000-4000-8000-000000000004';
@@ -12,7 +13,12 @@ const OBRA_ID = '6f1c1c1e-0000-4000-8000-000000000001';
 
 describe('PATCH /obras/:id (AT-57, HTTP)', () => {
   let app: INestApplication;
-  const atualizar = jest.fn();
+  const atualizar = jest.fn<
+    (...args: unknown[]) => Promise<{
+      id: string;
+      camposAlterados: string[];
+    }>
+  >();
 
   beforeEach(async () => {
     atualizar.mockReset();

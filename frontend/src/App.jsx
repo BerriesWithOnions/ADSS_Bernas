@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, Navigate, Route, Routes } from 'react-router-dom';
+import { Link, NavLink, Navigate, Route, Routes } from 'react-router-dom';
 import ListaObras from './pages/ListaObras.jsx';
 import RegistrarObra from './pages/RegistrarObra.jsx';
 import EditarObra from './pages/EditarObra.jsx';
@@ -41,7 +41,7 @@ export default function App() {
     <div className="app-layout">
       <header className="app-header">
         <Link className="brand" to="/obras">
-          <span className="brand-mark">AG</span>
+          <span className="brand-mark" aria-hidden="true">A<span>G</span></span>
           <span>
             <strong>Autentificador de Galeria</strong>
             <small>Gerenciamento de obras de arte</small>
@@ -49,8 +49,8 @@ export default function App() {
         </Link>
 
         <nav className="main-nav" aria-label="Navegação principal">
-          <Link to="/obras">Obras</Link>
-          <Link to="/obras/nova">Registrar obra</Link>
+          <NavLink to="/obras" end>Obras</NavLink>
+          <NavLink to="/obras/nova">+ Registrar obra</NavLink>
         </nav>
 
         <label className="actor-picker">
@@ -68,7 +68,7 @@ export default function App() {
       <div className="actor-note">
         <strong>{ator.nome}</strong>
         <span>Perfil: {ator.perfil}</span>
-        <code>{ator.id}</code>
+        <details className="actor-id"><summary>ID do ator</summary><code>{ator.id}</code></details>
         <span className="actor-warning">
           Seletor para demonstração. Não substitui autenticação real.
         </span>

@@ -49,6 +49,10 @@ describe('HashService', () => {
     ).toThrow(BadRequestException);
   });
 
+  it('rejeita números que não podem compor o JSON canônico', () => {
+    expect(() => service.gerarHashJson({ ano: NaN })).toThrow(BadRequestException);
+  });
+
   describe('gerarHashArquivo', () => {
     it('gera o SHA-256 conhecido para "abc"', () => {
       expect(service.gerarHashArquivo(Buffer.from('abc'))).toBe(

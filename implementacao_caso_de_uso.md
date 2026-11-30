@@ -109,11 +109,6 @@ Frontend (React)  ──HTTP/JSON──▶  API REST (NestJS)  ──▶  Supaba
 
 ## 6. Modelo de dados e diagrama de classes
 
-Os diagramas revisados e alinhados ao esquema SQL e às classes presentes no repositório estão em [`docs/diagramas/`](docs/diagramas/): `uc03-classe.mmd` e `uc03-sequencia-detalhar.mmd`. Eles substituem o desenho conceitual antigo desta seção quando o objetivo for entender o código atualmente implementado.
-
-**Observação:** o modelo abaixo é uma visão conceitual do caso de uso e pode conter atributos planejados que não estão presentes na versão atual do banco. Para verificar a implementação real, use `database/schema.sql` e os diagramas revisados.
-
-
 ```mermaid
 classDiagram
     class Usuario {

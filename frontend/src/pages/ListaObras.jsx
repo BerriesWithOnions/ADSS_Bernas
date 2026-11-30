@@ -2,6 +2,21 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../services/api.js';
 
+function CapaObra({ obra }) {
+  const [indisponivel, setIndisponivel] = useState(false);
+
+  return (
+    <Link to={`/obras/${obra.id}`} className="obra-capa" aria-label={`Detalhes de ${obra.titulo}`}>
+      {indisponivel ? (
+        <span className="obra-sem-imagem">Imagem indisponível</span>
+      ) : (
+        <img src={api.imagemObra(obra.id)} alt={`Imagem de ${obra.titulo}`}
+          loading="lazy" onError={() => setIndisponivel(true)} />
+      )}
+    </Link>
+  );
+}
+
 export default function ListaObras() {
   const [obras, setObras] = useState([]);
   const [carregando, setCarregando] = useState(true);
@@ -39,36 +54,28 @@ export default function ListaObras() {
       {carregando && <p className="state-message">Carregando obras...</p>}
       {erro && <p className="error-message" role="alert">Erro: {erro}</p>}
       {!carregando && !erro && obras.length === 0 && (
-        <p className="state-message">Nenhuma obra registrada.</p>
+        <div className="empty-state"><div className="empty-icon" aria-hidden="true">◇</div><h2>Seu acervo começa aqui</h2><p>Nenhuma obra registrada.</p><Link className="primary-link" to="/obras/nova">+ Registrar primeira obra</Link></div>
       )}
 
       {!carregando && !erro && obras.length > 0 && (
-        <div className="table-wrapper">
-          <table className="works-table">
-            <thead>
-              <tr>
-                <th>Protocolo</th>
-                <th>Título</th>
-                <th>Artista</th>
-                <th>Status</th>
-                <th>Ações</th>
-              </tr>
-            </thead>
-            <tbody>
-              {obras.map((obra) => (
-                <tr key={obra.id}>
-                  <td>{obra.protocolo ?? '-'}</td>
-                  <td>{obra.titulo}</td>
-                  <td>{obra.artista ?? '-'}</td>
-                  <td>{obra.status ?? '-'}</td>
-                  <td className="table-actions">
-                    <Link to={`/obras/${obra.id}`}>Detalhes</Link>
-                    <Link to={`/obras/${obra.id}/editar`}>Editar</Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="obras-galeria">
+          {obras.map((obra) => (
+            <article key={obra.id} className="obra-card">
+              <CapaObra obra={obra} />
+              <div className="obra-card-info">
+                <div className="obra-card-meta">
+                  <span className="eyebrow">{obra.protocolo ?? 'REGISTRO'}</span>
+                  <span className="status-label">{obra.status ?? '-'}</span>
+                </div>
+                <h2>{obra.titulo}</h2>
+                <p>{obra.artista ?? 'Artista não informado'}</p>
+                <div className="obra-card-acoes">
+                  <Link to={`/obras/${obra.id}`}>Detalhes</Link>
+                  <Link to={`/obras/${obra.id}/editar`}>Editar</Link>
+                </div>
+              </div>
+            </article>
+          ))}
         </div>
       )}
     </main>

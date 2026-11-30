@@ -3,6 +3,7 @@ import {
   Injectable,
   InternalServerErrorException,
   NotFoundException,
+  StreamableFile,
 } from '@nestjs/common';
 
 import { SupabaseService } from '../supabase/supabase.service';
@@ -73,6 +74,39 @@ async detalhar(id: string) {
   }
 
   return data;
+}
+
+// A capa usa apenas arquivos da categoria imagem, nunca comprovantes.
+async imagem(id: string): Promise<StreamableFile> {
+  const obra = await this.detalhar(id);
+  const arquivos = (obra.arquivos ?? []) as Array<{
+    id: string;
+    categoria: string;
+    mime_type: string;
+    bucket: string;
+    caminho_storage: string;
+    criado_em: string;
+  }>;
+  const imagem = arquivos
+    .filter((arquivo) => arquivo.categoria === 'imagem' &&
+      ['image/jpeg', 'image/png'].includes(arquivo.mime_type))
+    .sort((a, b) => a.criado_em.localeCompare(b.criado_em) || a.id.localeCompare(b.id))[0];
+
+  if (!imagem) {
+    throw new NotFoundException('Imagem não encontrada.');
+  }
+
+  const { data, error } = await this.supabase.client.storage
+    .from(imagem.bucket)
+    .download(imagem.caminho_storage);
+
+  if (error || !data) {
+    throw new InternalServerErrorException('Não foi possível carregar a imagem.');
+  }
+
+  return new StreamableFile(Buffer.from(await data.arrayBuffer()), {
+    type: imagem.mime_type,
+  });
 }
 
 async excluir(id: string): Promise<void> {

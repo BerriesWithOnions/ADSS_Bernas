@@ -4,6 +4,7 @@ import {
   UsuarioAutenticado,
   UsuariosLookup,
 } from './permissao.guard';
+import { jest } from '@jest/globals';
 
 const ID_VALIDO = '00000000-0000-4000-8000-000000000001';
 
@@ -23,7 +24,9 @@ function usuarioCom(perfil: string): UsuarioAutenticado {
 
 function guardCom(usuario: UsuarioAutenticado | null) {
   const lookup: UsuariosLookup = {
-    buscarPorId: jest.fn().mockResolvedValue(usuario),
+    buscarPorId: jest
+  .fn<(id: string) => Promise<UsuarioAutenticado | null>>()
+  .mockResolvedValue(usuario),
   };
   return new PermissaoGuard(lookup);
 }
