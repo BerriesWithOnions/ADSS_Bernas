@@ -179,8 +179,8 @@ export default function EditarObra() {
 
   if (erroCarga) {
     return (
-      <main style={{ padding: '1rem', maxWidth: '32rem' }}>
-        <h1>Editar obra</h1>
+      <main className="page-container form-page">
+        <div className="page-heading"><div><span className="eyebrow">ACERVO / REGISTRO</span><h1>Editar obra</h1><p>Atualize as informações do registro existente.</p></div></div>
         <MensagemErro erro={erroCarga} preferirMensagemDoServidor />
         <Link to="/obras">Voltar para a lista</Link>
       </main>
@@ -199,8 +199,8 @@ export default function EditarObra() {
   }
 
   return (
-    <main style={{ padding: '1rem', maxWidth: '32rem' }}>
-      <h1>Editar obra</h1>
+    <main className="page-container form-page">
+      <div className="page-heading"><div><span className="eyebrow">ACERVO / REGISTRO</span><h1>Editar obra</h1><p>Atualize as informações do registro existente.</p></div></div>
 
       <dl style={{ display: 'grid', gap: '0.25rem' }}>
         <div>
@@ -227,7 +227,7 @@ export default function EditarObra() {
       <MensagemErro erro={erro} preferirMensagemDoServidor />
       {sucesso && <p role="status">{sucesso}</p>}
 
-      <form onSubmit={salvar} style={{ display: 'grid', gap: '0.75rem' }}>
+      <form onSubmit={salvar} className="art-form">
         <label>
           Título
           <input name="titulo" value={campos.titulo} onChange={atualizar} />

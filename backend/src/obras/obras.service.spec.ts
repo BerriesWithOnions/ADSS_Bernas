@@ -6,6 +6,7 @@ import {
 import { ObrasService } from './obras.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { HashService } from '../hash/hash.service';
+import { jest } from '@jest/globals';
 
 describe('ObrasService', () => {
   it('deve retornar conflito quando o hash já existe', async () => {
