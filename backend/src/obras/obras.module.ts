@@ -1,3 +1,8 @@
+import { ArquivosModule } from '../arquivos/arquivos.module';
+import { RegistroObraService } from './registro-obra.service';
+import { SemelhancaService } from './semelhanca.service';
+import { TitularidadeService } from './titularidade.service';
+
 import { Module } from '@nestjs/common';
 
 import { SupabaseModule } from '../supabase/supabase.module';
@@ -12,13 +17,20 @@ import { ObrasEdicaoService } from './obras-edicao.service';
 
 @Module({
   imports: [
+    ArquivosModule,
     SupabaseModule,
     HashModule,
     PermissaoModule,
     AuditoriaModule,
   ],
   controllers: [ObrasController, ObrasEdicaoController],
-  providers: [ObrasService, ObrasEdicaoService],
+  providers: [
+    ObrasService,
+    ObrasEdicaoService,
+    RegistroObraService,
+    TitularidadeService,
+    SemelhancaService,
+  ],
   exports: [ObrasService, ObrasEdicaoService],
 })
 export class ObrasModule {}

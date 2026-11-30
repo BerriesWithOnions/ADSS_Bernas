@@ -1,4 +1,5 @@
 import {
+  HttpException,
   Injectable,
   InternalServerErrorException,
   Logger,
@@ -22,6 +23,7 @@ const EXTENSAO_POR_MIME: Record<string, string> = {
   'application/pdf': 'pdf',
 };
 
+export class ResultadoIncertoException extends InternalServerErrorException {}
 @Injectable()
 export class ArquivosService {
   private readonly logger = new Logger(ArquivosService.name);
@@ -65,10 +67,31 @@ export class ArquivosService {
     obraId: string,
     arquivos: ArquivoPreparado[],
   ): Promise<ArquivoObraRegistro[]> {
+    return this.comUpload(obraId, arquivos, async (linhas) => {
+      const { data, error } = await this.supabase.client
+        .from('arquivo_obra')
+        .insert(linhas)
+        .select();
+
+      if (error) {
+        throw new Error(`Insert em arquivo_obra falhou: ${error.message}`);
+      }
+
+      return data as ArquivoObraRegistro[];
+    });
+  }
+
+  async comUpload<T>(
+    obraId: string,
+    arquivos: ArquivoPreparado[],
+    persistir: (
+      linhas: Omit<ArquivoObraRegistro, 'id' | 'criado_em'>[],
+    ) => Promise<T>,
+  ): Promise<T> {
     const enviados: string[] = [];
 
     try {
-      const linhas = [];
+      const linhas: Omit<ArquivoObraRegistro, 'id' | 'criado_em'>[] = [];
 
       for (const arquivo of arquivos) {
         const caminho = this.montarCaminho(obraId, arquivo);
@@ -77,7 +100,7 @@ export class ArquivosService {
           .from(this.bucket)
           .upload(caminho, arquivo.buffer, {
             contentType: arquivo.mimeType,
-            upsert: false, // nunca sobrescreve um arquivo existente
+            upsert: false,
           });
 
         if (error) {
@@ -85,7 +108,6 @@ export class ArquivosService {
         }
 
         enviados.push(caminho);
-
         linhas.push({
           obra_id: obraId,
           categoria: arquivo.categoria,
@@ -98,20 +120,19 @@ export class ArquivosService {
         });
       }
 
-      // Um unico insert: ou grava todas as linhas ou nenhuma.
-      const { data, error } = await this.supabase.client
-        .from('arquivo_obra')
-        .insert(linhas)
-        .select();
-
-      if (error) {
-        throw new Error(`Insert em arquivo_obra falhou: ${error.message}`);
-      }
-
-      return data as ArquivoObraRegistro[];
+      return await persistir(linhas);
     } catch (erro) {
       this.logger.error((erro as Error).message);
+
+      if (erro instanceof ResultadoIncertoException) {
+        throw erro;
+      }
+
       await this.removerDoStorage(enviados);
+
+      if (erro instanceof HttpException) {
+        throw erro;
+      }
 
       throw new InternalServerErrorException(
         'Nao foi possivel armazenar os arquivos da obra.',
