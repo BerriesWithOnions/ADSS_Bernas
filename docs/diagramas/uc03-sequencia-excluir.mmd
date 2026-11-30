@@ -1,0 +1,24 @@
+sequenceDiagram
+    actor Ator
+    participant Web as React
+    participant G as PermissaoGuard
+    participant C as ObrasController
+    participant S as ObrasService
+    participant DB as Supabase
+    Ator->>Web: Solicita exclusão
+    Web->>G: DELETE /obras/id + X-User-Id
+    G->>DB: Busca usuário via lookup
+    alt Usuário ou perfil inválido
+        G-->>Web: 403
+    else Permitido
+        G->>C: Libera requisição
+        C->>S: excluir(id)
+        S->>DB: Atualiza excluida_em se obra ativa
+        alt Obra não encontrada
+            S-->>Web: 404
+        else Sucesso
+            S-->>C: Sem conteúdo
+            C-->>Web: 204
+        end
+    end
+    Note over S,DB: A versão analisada não grava evento EXCLUIR.

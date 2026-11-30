@@ -1,0 +1,44 @@
+sequenceDiagram
+    actor Ator
+    participant Web as React
+    participant Guard as PermissaoGuard
+    participant API as ObrasEdicaoController
+    participant S as ObrasEdicaoService
+    participant H as HashService
+    participant A as AuditoriaService
+    participant DB as Supabase
+    Ator->>Web: Edita dados da obra
+    Web->>Guard: PATCH /obras/id + X-User-Id
+    Guard->>DB: Busca usuário via lookup
+    alt Perfil ou usuário inválido
+        Guard-->>Web: 403
+    else Permitido
+        Guard->>API: Libera requisição
+        API->>S: atualizar(id, dto, ator)
+        S->>DB: Busca obra ativa
+        alt Obra inexistente ou ator não registrador
+            S-->>Web: 404 ou 403
+        else Obra editável
+            alt Sem alterações efetivas
+                S-->>Web: 200, camposAlterados vazio
+            else Dados alterados
+                S->>DB: Consulta hashes dos arquivos
+                S->>H: gerarHashJson(payload)
+                H-->>S: Novo hash
+                S->>DB: Atualiza obra e status PENDENTE
+                alt Hash duplicado
+                    S-->>Web: 409
+                else Atualizada
+                    S->>A: registrarEdicao
+                    A->>DB: Insere evento EDITAR PENDENTE
+                    alt Falha na auditoria
+                        S->>DB: Tenta reverter atualização
+                        S-->>Web: 500
+                    else Sucesso
+                        S-->>API: Resumo da atualização
+                        API-->>Web: 200
+                    end
+                end
+            end
+        end
+    end

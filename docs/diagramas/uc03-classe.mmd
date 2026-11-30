@@ -1,0 +1,132 @@
+classDiagram
+    class Usuario {
+        +uuid id
+        +string nome
+        +string email
+        +string perfil
+        +datetime criado_em
+    }
+    class Obra {
+        +uuid id
+        +string titulo
+        +string artista
+        +uuid artista_id
+        +string status
+        +string descricao
+        +string tecnica
+        +int ano_criacao
+        +decimal altura_cm
+        +decimal largura_cm
+        +decimal profundidade_cm
+        +date data_criacao
+        +string status_registro
+        +uuid titular_id
+        +uuid registrado_por
+        +string protocolo
+        +string hash_conteudo
+        +datetime criado_em
+        +datetime atualizado_em
+        +datetime excluida_em
+    }
+    class ArquivoObra {
+        +uuid id
+        +uuid obra_id
+        +string categoria
+        +string bucket
+        +string caminho_storage
+        +string nome_original
+        +string mime_type
+        +bigint tamanho_bytes
+        +string hash_arquivo
+        +datetime criado_em
+    }
+    class EventoAuditoria {
+        +uuid id
+        +uuid obra_id
+        +uuid usuario_id
+        +string acao
+        +string status
+        +string hash_referencia
+        +json detalhes
+        +datetime criado_em
+    }
+    class PermissaoGuard {
+        +canActivate(context) boolean
+    }
+    class UsuariosLookupService {
+        +buscarPorId(id) Usuario
+    }
+    class ObrasController {
+        +listar(artistaId, titulo, status)
+        +detalhar(id)
+        +excluir(id)
+    }
+    class ObrasService {
+        +listar(artistaId, titulo, status)
+        +detalhar(id)
+        +excluir(id)
+        +registrarObra(dados)
+    }
+    class HashService {
+        +gerarHashJson(dados) string
+        +gerarHashArquivo(conteudo) string
+    }
+
+    Usuario "0..1" --> "0..*" Obra : artista
+    Usuario "1" --> "0..*" Obra : titular
+    Usuario "1" --> "0..*" Obra : registrador
+    Obra "1" --> "0..*" ArquivoObra : arquivos
+    Obra "1" --> "0..*" EventoAuditoria : eventos
+    Usuario "1" --> "0..*" EventoAuditoria : autor
+    ObrasController --> ObrasService
+    ObrasController ..> PermissaoGuard
+    PermissaoGuard --> UsuariosLookupService
+    ObrasService --> HashService
+
+    class ObrasEdicaoController {
+        +atualizar(id, dto, req)
+    }
+    class ObrasEdicaoService {
+        +atualizar(id, dto, ator)
+    }
+    class AtualizarObraDto {
+        +string titulo
+        +string tecnica
+        +number alturaCm
+        +number larguraCm
+        +number profundidadeCm
+        +string dataCriacao
+    }
+    class AuditoriaService {
+        +registrar(evento)
+        +registrarRegistro(obraId, usuarioId, hashReferencia, detalhes)
+        +registrarEdicao(obraId, usuarioId, hashReferencia, detalhes)
+        +registrarExclusao(obraId, usuarioId, hashReferencia, detalhes)
+    }
+    class ArquivosService {
+        +prepararArquivos(imagens, prova)
+        +hashesOrdenados(arquivos)
+        +anexarAObra(obraId, arquivos)
+    }
+    class TitularidadeService {
+        +validar(ator, dados, provas)
+    }
+    class SemelhancaService {
+        +buscarSemelhantes(artista, titulo)
+    }
+    class SupabaseService {
+        +client
+    }
+    ObrasEdicaoController --> ObrasEdicaoService
+    ObrasEdicaoController ..> PermissaoGuard
+    ObrasEdicaoController ..> AtualizarObraDto
+    ObrasEdicaoService --> AuditoriaService
+    ObrasEdicaoService --> HashService
+    ObrasEdicaoService --> SupabaseService
+    ObrasService --> SupabaseService
+    AuditoriaService --> SupabaseService
+    ArquivosService --> SupabaseService
+    ArquivosService --> HashService
+    SemelhancaService --> SupabaseService
+    TitularidadeService ..> UsuariosLookupService : contrato de lookup
+    UsuariosLookupService --> SupabaseService

@@ -1,0 +1,24 @@
+sequenceDiagram
+    actor Ator
+    participant Web as Interface React
+    participant API as NestJS / ObrasController
+    participant Service as ObrasService
+    participant DB as Supabase / PostgreSQL
+
+    Ator->>Web: Seleciona ator de teste (seed)
+    Web->>Web: Guarda X-User-Id selecionado
+    Ator->>Web: Abre lista de obras
+    Web->>API: GET /obras + X-User-Id
+    API->>Service: listar(filtros)
+    Service->>DB: SELECT obras não excluídas
+    DB-->>Service: Lista de obras
+    Service-->>API: Lista
+    API-->>Web: HTTP 200 + JSON
+    Ator->>Web: Seleciona uma obra
+    Web->>API: GET /obras/{id} + X-User-Id
+    API->>Service: detalhar(id)
+    Service->>DB: SELECT obra, arquivo_obra e evento_auditoria
+    DB-->>Service: Registro e relações
+    Service-->>API: Detalhes da obra
+    API-->>Web: HTTP 200 + JSON
+    Web-->>Ator: Exibe dados, arquivos e auditoria

@@ -1,0 +1,33 @@
+sequenceDiagram
+    actor Ator
+    participant Web as React
+    participant API as POST /obras (previsto)
+    participant G as PermissaoGuard
+    participant T as TitularidadeService
+    participant F as ArquivosService
+    participant S as ObrasService
+    participant M as SemelhancaService
+    participant A as AuditoriaService
+    Note over API,A: Fluxo previsto, não integrado na versão analisada
+    Ator->>Web: Preenche formulário e anexa arquivos
+    Web->>API: multipart/form-data + X-User-Id
+    API->>G: Verifica ator
+    alt Sem permissão
+        API-->>Web: 403
+    else Permitido
+        API->>T: validar(ator, dados, provas)
+        API->>F: prepararArquivos(imagens, prova)
+        alt Titularidade ou arquivos inválidos
+            API-->>Web: 422 ou 400
+        else Dados válidos
+            API->>M: buscarSemelhantes(artista, titulo)
+            API->>S: registrarObra(dados com hashes dos arquivos)
+            alt Hash duplicado
+                API-->>Web: 409
+            else Registro criado
+                API->>F: anexarAObra(id, arquivos)
+                API->>A: registrarRegistro(id, ator, hash)
+                API-->>Web: 201 + protocolo e alertas
+            end
+        end
+    end
